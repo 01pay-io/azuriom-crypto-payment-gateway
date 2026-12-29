@@ -1,0 +1,5 @@
+{
+    "name": "01pay/azuriom-onepay",
+    "type": "azuriom-plugin",
+    "autoload": { "psr-4": { "Azuriom\\Plugin\\OnePay\\": "src/" } }
+}
