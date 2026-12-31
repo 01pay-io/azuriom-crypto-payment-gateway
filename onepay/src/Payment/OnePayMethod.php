@@ -25,21 +25,21 @@ class OnePayMethod extends PaymentMethod
     public function startPayment(Cart $cart, float $amount, string $currency)
     {
         if (strtoupper($currency) !== 'USD') {
-            logger()->warning('[Shop] 01Pay charges in USD; the shop currency is '.$currency);
+            rescue(fn () => logger()->warning('[Shop] 01Pay charges in USD; the shop currency is '.$currency), null, false);
 
             return $this->errorResponse();
         }
         $payment = $this->createPayment($cart, $amount, $currency);
         $res = $this->api('post', '/v1/checkouts', [
-            'order_id' => self::PREFIX.$payment->id,
-            'amount_usd' => round($amount, 2),
+            'order_id' => $this->orderId($payment),
+            'amount_usd' => number_format($amount, 2, '.', ''),
             'description' => mb_substr(site_name().' · order '.$payment->id, 0, 200),
             'success_url' => route('shop.payments.success', $this->id),
             'cancel_url' => route('shop.cart.index'),
             'callback_url' => route('shop.payments.notification', [$this->id, $payment->id]),
         ]);
         if ($res === null || ! $res->successful() || ! $res->json('pay_url')) {
-            logger()->warning('[Shop] 01Pay could not start the payment: '.($res?->json('message') ?? 'unreachable'));
+            rescue(fn () => logger()->warning('[Shop] 01Pay could not start the payment: '.($res?->json('message') ?? 'unreachable')), null, false);
 
             return $this->errorResponse();
         }
@@ -73,9 +73,13 @@ class OnePayMethod extends PaymentMethod
             return response()->json(['status' => false, 'message' => 'retry'], 502);
         }
         if (! in_array($res->json('status'), self::PAID, true)) {
+            if ($res->json('status') === 'late') {
+                rescue(fn () => logger()->warning('[Shop] 01Pay: payment '.$payment->id.' ('.$payment->transaction_id.') came after the time to pay ran out. It stays unpaid; the money is in your 01Pay account.'), null, false);
+            }
+
             return response()->json(['status' => false, 'message' => 'not paid']);
         }
-        if ((string) $res->json('order_id') !== self::PREFIX.$payment->id || (float) $res->json('amount_usd') + 0.009 < (float) $payment->price) {
+        if (! in_array((string) $res->json('order_id'), [$this->orderId($payment), self::PREFIX.$payment->id], true) || (float) $res->json('amount_usd') + 0.009 < (float) $payment->price) {
             return $this->invalidPayment($payment, $payment->transaction_id, 'Order id or amount mismatch');
         }
 
@@ -107,14 +111,29 @@ class OnePayMethod extends PaymentMethod
         return plugin_asset('onepay', 'img/crypto.svg');
     }
 
+    /**
+     * The payment's number and a mark of the moment it was created: numbers start again on a reinstalled site, and two
+     * sites may share an account. Checkouts opened before the marks came carry the bare number.
+     */
+    private function orderId(Payment $payment): string
+    {
+        return self::PREFIX.$payment->id.'x'.substr(hash('sha256', 'onepay:'.$payment->created_at->getTimestamp()), 0, 10);
+    }
+
     private function api(string $method, string $path, array $data = [])
     {
         $u = parse_url(trim((string) ($this->gateway->data['base-url'] ?? '')));
         if (empty($u['host']) || ! in_array($u['scheme'] ?? '', ['https', 'http'], true)) return null;
         $base = $u['scheme'].'://'.$u['host'].(isset($u['port']) ? ':'.$u['port'] : '');
 
-        return Http::withToken(trim((string) ($this->gateway->data['api-key'] ?? '')))
-            ->acceptJson()->timeout(20)->withOptions(['allow_redirects' => false])
-            ->withUserAgent('01pay-azuriom/1.0')->$method($base.$path, $data);
+        try {
+            return Http::withToken(trim((string) ($this->gateway->data['api-key'] ?? '')))
+                ->acceptJson()->timeout(20)->withOptions(['allow_redirects' => false])
+                ->withUserAgent('01pay-azuriom/1.0')->$method($base.$path, $data);
+        } catch (\Throwable $e) {
+            rescue(fn () => logger()->warning('[Shop] 01Pay is unreachable: '.$e->getMessage()), null, false);
+
+            return null;
+        }
     }
 }
