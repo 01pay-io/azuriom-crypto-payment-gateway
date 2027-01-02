@@ -8,8 +8,8 @@ A payment plugin for the Azuriom shop. Players of your Minecraft or other game s
 
 | | |
 |---|---|
-| Works with | Azuriom with the Shop plugin, currency USD |
-| Version | 1.0.1 |
+| Works with | Azuriom with the Shop plugin |
+| Version | 1.1.0 |
 | Coins | USDT, USDC, BTC, ETH, SOL, BNB, TRX, LTC, DOGE and others on 24 networks |
 | Fee | 0.4% of each credited payment, no monthly cost |
 | Chargebacks | None: a confirmed crypto transfer cannot be reversed |
@@ -41,7 +41,7 @@ You need three things from the [01Pay dashboard](https://app.01pay.io):
 
 ## Store currency
 
-The shop currency must be USD. With another currency the plugin does not create a payment, so a player cannot pay a wrong amount.
+Prices may be in euros, zlotys, liras and more than 130 other currencies. 01Pay converts the amount at the current rate, with nothing to set up. If your currency is not in the [list](https://01pay.io/docs/#currencies), the payment does not open.
 
 ## Good to know
 

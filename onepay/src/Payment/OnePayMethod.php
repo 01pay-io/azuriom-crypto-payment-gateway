@@ -24,15 +24,13 @@ class OnePayMethod extends PaymentMethod
 
     public function startPayment(Cart $cart, float $amount, string $currency)
     {
-        if (strtoupper($currency) !== 'USD') {
-            rescue(fn () => logger()->warning('[Shop] 01Pay charges in USD; the shop currency is '.$currency), null, false);
-
-            return $this->errorResponse();
-        }
+        $currency = strtoupper($currency);
+        $sum = number_format($amount, 2, '.', '');
         $payment = $this->createPayment($cart, $amount, $currency);
         $res = $this->api('post', '/v1/checkouts', [
             'order_id' => $this->orderId($payment),
-            'amount_usd' => number_format($amount, 2, '.', ''),
+            // Any currency but USD: 01Pay converts the price itself at the current rate.
+            ...($currency === 'USD' ? ['amount_usd' => $sum] : ['price_amount' => $sum, 'price_currency' => $currency]),
             'description' => mb_substr(site_name().' · order '.$payment->id, 0, 200),
             'success_url' => route('shop.payments.success', $this->id),
             'cancel_url' => route('shop.cart.index'),
@@ -79,7 +77,9 @@ class OnePayMethod extends PaymentMethod
 
             return response()->json(['status' => false, 'message' => 'not paid']);
         }
-        if (! in_array((string) $res->json('order_id'), [$this->orderId($payment), self::PREFIX.$payment->id], true) || (float) $res->json('amount_usd') + 0.009 < (float) $payment->price) {
+        if (! in_array((string) $res->json('order_id'), [$this->orderId($payment), self::PREFIX.$payment->id], true) 
+            || ($res->json('price_currency') ?? 'USD') !== strtoupper($payment->currency)
+            || (float) ($res->json('price_amount') ?? $res->json('amount_usd')) + 0.009 < (float) $payment->price) {
             return $this->invalidPayment($payment, $payment->transaction_id, 'Order id or amount mismatch');
         }
 

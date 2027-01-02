@@ -14,5 +14,5 @@
     @error('webhook-secret')<span class="invalid-feedback" role="alert"><strong>{{ $message }}</strong></span>@enderror
 </div>
 <div class="alert alert-info mb-0">
-    In the 01Pay dashboard: create an API key with "Create invoices" and "Read invoices", and copy the webhook signing secret. The shop currency must be USD. A purchase is delivered only after 01Pay confirms the payment on chain.
+    In the 01Pay dashboard: create an API key with "Create invoices" and "Read invoices", and copy the webhook signing secret. Prices in any common currency: 01Pay converts them itself at the current rate. A purchase is delivered only after 01Pay confirms the payment on chain.
 </div>

@@ -1,7 +1,7 @@
 {
     "id": "onepay",
     "name": "01Pay",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "description": "Crypto payments for the Azuriom shop: USDT, USDC, BTC, ETH, TON, SOL and more.",
     "url": "",
     "authors": ["01Pay"],
